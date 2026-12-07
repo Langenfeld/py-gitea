@@ -1,5 +1,6 @@
 from unittest import TestCase
 from utils import suid
+from datetime import datetime
 
 from gitea import (
     Gitea,
@@ -76,4 +77,17 @@ class PublicApiTest(TestCase):
 
         tags = self.repo.get_tags()
         assert len(tags) >= 53
+
+    def test_issue_time(self):
+        issue = Issue.create_issue(self.g, self.repo, "TestTimeIssue", "Body text with this issue")
+        for x in range(40):
+            issue.add_time(10, datetime.now() , self.user)
+        del issue
+        issues = {i.title: i for i in self.repo.get_issues()}
+        assert "TestTimeIssue" in issues
+        i = issues["TestTimeIssue"]
+        times = i.get_times()
+        assert times
+        assert len(times) == 40
+        assert i.get_time_sum(self.user) == 400
 

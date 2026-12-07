@@ -1271,13 +1271,13 @@ class Issue(ApiObject):
         return Issue.parse_response(gitea, result)
 
     def get_time_sum(self, user: User) -> int:
-        results = self.gitea.requests_get(
-            Issue.GET_TIME % (get_username(self.repository.owner), self.repository.name, self.number)
-        )
-        return sum(result["time"] for result in results if result and result["user_id"] == user.id)
+        times = self.get_times()
+        if not times:
+            return 0
+        return sum(result["time"] for result in times if result and result["user_id"] == user.id)
 
     def get_times(self) -> Optional[Dict]:
-        return self.gitea.requests_get(
+        return self.gitea.requests_get_paginated(
             Issue.GET_TIME % (get_username(self.repository.owner), self.repository.name, self.number)
         )
 

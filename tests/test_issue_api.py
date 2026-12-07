@@ -2,6 +2,9 @@ from datetime import datetime
 from unittest import TestCase
 
 from typing import Final
+
+from pygments.lexers import q
+
 from utils import suid
 
 from gitea import (
@@ -96,6 +99,20 @@ class BasicGiteaFunctions(TestCase):
         and long.""")
         comment = issue.get_timeline_events()
         self.assertEqual(len(comment), 4)
+
+    def test_issue_time(self):
+        issue = Issue.create_issue(self.g, self.repo, "TestTimeIssue", "Body text with this issue")
+        issue.add_time(10, datetime.now() , self.user)
+        issue.add_time(20, datetime.now(), self.user)
+        del issue
+        issues = {i.title: i for i in self.repo.get_issues()}
+        assert "TestTimeIssue" in issues
+        i = issues["TestTimeIssue"]
+        times = i.get_times()
+        assert times
+        assert len(times) == 2
+        assert i.get_time_sum(self.user) == 30
+
 
     def test_create_repo_labels(self):
         for i in range(0, 3):
