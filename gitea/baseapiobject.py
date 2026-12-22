@@ -1,3 +1,4 @@
+import copy
 from typing import TYPE_CHECKING, Any
 from .exceptions import (
     ObjectIsInvalid,
@@ -101,15 +102,34 @@ class ApiObject(ReadonlyApiObject):
     def __init__(self, gitea):
         super().__init__(gitea)
         self._dirty_fields = set()
+        # copies of mutable patchable values (lists, dicts, sets) as last known by gitea,
+        # so that in-place edits such as list.append are detected as changes
+        self._original_values = {}
 
     def commit(self):
         raise NotImplementedError()
 
     _parsers_to_fields = {}
 
+    def _snapshot_mutable_fields(self):
+        self._original_values = {}
+        for name in self._patchable_fields:
+            value = getattr(self, "_" + name, None)
+            if isinstance(value, (list, dict, set)):
+                self._original_values[name] = copy.copy(value)
+
+    def _reset_dirty_fields(self):
+        """Mark the current field values as the state known by gitea (e.g. after a commit)."""
+        self._dirty_fields = set()
+        self._snapshot_mutable_fields()
+
     def get_dirty_fields(self):
+        dirty_fields = set(self._dirty_fields)
+        for field, original in self._original_values.items():
+            if getattr(self, "_" + field) != original:
+                dirty_fields.add(field)
         dirty_fields_values = {}
-        for field in self._dirty_fields:
+        for field in dirty_fields:
             value = getattr(self, field)
             if field in self._parsers_to_fields:
                 dirty_fields_values[field] = self._parsers_to_fields[field](value)
@@ -122,6 +142,7 @@ class ApiObject(ReadonlyApiObject):
         super()._initialize(gitea, api_object, result, inject_fields)
         for name in cls._patchable_fields:
             cls._add_write_property(name, None, api_object)
+        api_object._snapshot_mutable_fields()
 
     @classmethod
     def _add_write_property(cls, name, value, api_object):
