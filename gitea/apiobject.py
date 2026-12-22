@@ -66,7 +66,7 @@ class Organization(ApiObject):
         values = self.get_dirty_fields()
         args = {"name": self.name}
         self.gitea.requests_patch(Organization.API_OBJECT.format(**args), data=values)
-        self._dirty_fields = {}
+        self._reset_dirty_fields()
 
     def create_repo(
         self,
@@ -281,7 +281,7 @@ class User(ApiObject):
         )
         args = {"username": self.login}
         self.gitea.requests_patch(User.ADMIN_EDIT_USER.format(**args), data=values)
-        self._dirty_fields = {}
+        self._reset_dirty_fields()
 
     def create_repo(
         self,
@@ -527,7 +527,7 @@ class BranchProtection(ApiObject):
         url = BranchProtection.REPO_BRANCH_PROTECTIONS_BY_NAME.format(**args)
         values = self.get_dirty_fields()
         self.gitea.requests_patch(url, data=values)
-        self.dirty_fields = {}
+        self._reset_dirty_fields()
 
 
 class Repository(ApiObject):
@@ -680,7 +680,7 @@ class Repository(ApiObject):
         values = self.get_dirty_fields()
         args = {"owner": get_username(self.owner), "name": self.name}
         self.gitea.requests_patch(self.API_OBJECT.format(**args), data=values)
-        self._dirty_fields = {}
+        self._reset_dirty_fields()
 
     def get_branches(self) -> List["Branch"]:
         """Get all the Branches of this Repository."""
@@ -1088,7 +1088,7 @@ class Milestone(ApiObject):
         values = self.get_dirty_fields()
         args = {"owner": get_username(self.repo.owner), "repo": self.repo.name, "id": self.id}
         self.gitea.requests_patch(self.API_OBJECT.format(**args), data=values)
-        self._dirty_fields = {}
+        self._reset_dirty_fields()
 
 
 class Comment(ApiObject):
@@ -1256,7 +1256,7 @@ class Issue(ApiObject):
             "index": self.number,
         }
         self.gitea.requests_patch(Issue.API_OBJECT.format(**args), data=values)
-        self._dirty_fields = {}
+        self._reset_dirty_fields()
 
     @classmethod
     def request(cls, gitea: "Gitea", owner: str, repo: str, number: str):
@@ -1377,7 +1377,7 @@ class Team(ApiObject):
         values = self.get_dirty_fields()
         args = {"id": self.id}
         self.gitea.requests_patch(self.API_OBJECT.format(**args), data=values)
-        self._dirty_fields = {}
+        self._reset_dirty_fields()
 
     def add_user(self, user: User):
         """https://try.gitea.io/api/swagger#/organization/orgAddTeamMember"""
@@ -1514,7 +1514,7 @@ class Label(ApiObject):
         else:
             args = {"owner": endpoint_list[1], "repo": endpoint_list[2], "id": self.id}
             self.gitea.requests_patch(self.API_OBJECT_REPO.format(**args), data=values)
-        self._dirty_fields = {}
+        self._reset_dirty_fields()
 
 
 class TimelineComment(ApiObject):
