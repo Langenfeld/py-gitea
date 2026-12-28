@@ -364,6 +364,7 @@ class User(ApiObject):
 
 
 class Branch(ReadonlyApiObject):
+    API_OBJECT = """/repos/{owner}/{repo}/branches/{ref}"""  # <owner, repo, ref>
 
     # Fields of Branch to enable completion/typechecking
     commit: Any
