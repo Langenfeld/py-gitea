@@ -336,12 +336,18 @@ class User(ApiObject):
 
     def get_teams(self) -> List["Team"]:
         url = f"/user/teams"
-        results = self.gitea.requests_get_paginated(url, sudo=self)
+        sudoparam=self
+        if (self == self.gitea.get_user()):
+            sudoparam = None
+        results = self.gitea.requests_get_paginated(url, sudo=sudoparam)
         return [Team.parse_response(self.gitea, result) for result in results]
 
     def get_accessible_repos(self) -> List["Repository"]:
         """Get all Repositories accessible by the logged in User."""
-        results = self.gitea.requests_get("/user/repos", sudo=self)
+        sudoparam=self
+        if (self == self.gitea.get_user()):
+            sudoparam = None
+        results = self.gitea.requests_get("/user/repos", sudo=sudoparam)
         return [Repository.parse_response(self.gitea, result) for result in results]
 
     def __request_emails(self):
