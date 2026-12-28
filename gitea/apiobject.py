@@ -549,6 +549,8 @@ class Repository(ApiObject):
     REPO_MILESTONES = """/repos/{owner}/{repo}/milestones"""
     REPO_LABELS = """/repos/%s/%s/labels"""
     REPO_BRANCH_PROTECTIONS = """/repos/{owner}/{repo}/branch_protections"""
+    REPO_PULL_REQUESTS = """/repos/{owner}/{repo}/pulls"""
+    REPO_PULL_REQUEST = """/repos/{owner}/{repo}/pulls/{index}"""
 
     # Fields for typechecking
     allow_fast_forward_only_merge: bool
@@ -686,6 +688,18 @@ class Repository(ApiObject):
         """Get all the Branches of this Repository."""
         results = self.gitea.requests_get_paginated(Repository.REPO_BRANCHES % (get_username(self.owner), self.name))
         return [Branch.parse_response(self.gitea, result) for result in results]
+
+    def get_pull_requests(self) -> List["PullRequests"]:
+        """Get all the PullRequest of this Repository."""
+        args = {"owner": get_username(self.owner), "repo": self.name}
+        results = self.gitea.requests_get_paginated(Repository.REPO_PULL_REQUESTS.format(**args))
+        return [PullRequest.parse_response(self.gitea, result) for result in results]
+
+    def get_pull_request(self, index: int) -> "PullRequest":
+        """Get a PullRequest of this Repository."""
+        args = {"owner": get_username(self.owner), "repo": self.name, "index": index}
+        result = self.gitea.requests_get(Repository.REPO_PULL_REQUEST.format(**args))
+        return PullRequest.parse_response(self.gitea, result)
 
     def add_branch(self, create_from: Branch, newname: str) -> "Branch":
         """Add a branch to the repository"""
@@ -1167,7 +1181,150 @@ class Commit(ReadonlyApiObject):
         cls._initialize(gitea, api_object, result, inject_fields={"inner_commit": commit_cache})
         return api_object
 
+class PullRequestAutoMerge(ReadonlyApiObject):
+    # Fields of PullRequestAutoMerge for type checking
+    commit_message: str
+    commit_title: str
+    enabled_by: User
+    merge_method: str
 
+    def __init__(self, gitea):
+        super().__init__(gitea)
+
+    def __eq__(self, other):
+        if not isinstance(other, PullRequestAutoMerge):
+            return False
+        return self.enabled_by == other.enabled_by and self.commit_message == other.commit_message and self.commit_title == other.commit_title and self.merge_method == other.merge_method
+
+    def __hash__(self):
+        return hash(self.commit_message) ^ hash(self.commit_title) ^ hash(self.enabled_by) ^ hash(self.merge_method)
+
+    _fields_to_parsers = {
+        "enabled_by": lambda gitea, u: User.parse_response(gitea, u),
+    }
+
+    _parsers_to_fields = {
+    }
+
+    _patchable_fields = {
+    }
+
+class PRBranchInfo(ReadonlyApiObject):
+    # Fields of PRBranchInfo for type checking
+    label: str
+    ref: str
+    repo: Repository
+    repo_id: int
+    sha: str
+
+    def __init__(self, gitea):
+        super().__init__(gitea)
+
+    def __eq__(self, other):
+        if not isinstance(other, PRBranchInfo):
+            return False
+        return self.repo == other.repo and self.sha == other.sha and self.ref == other.ref
+
+    def __hash__(self):
+        return hash(self.repo) ^ hash(self.sha) ^ hash(self.ref)
+
+    _fields_to_parsers = {
+        "repo": lambda gitea, r: Repository.parse_response(gitea, r),
+    }
+
+    _parsers_to_fields = {
+    }
+
+    _patchable_fields = {
+    }
+
+
+class PullRequest(ReadonlyApiObject):
+    API_OBJECT = """/repos/{owner}/{repo}/pulls/{index}"""  # <owner, repo, index>
+
+    # Fields of PullRequest for type checking
+    additions: int
+    allow_maintainer_edit: bool
+    assignee: "User | None"
+    assignees: list["User"]
+    auto_merge: PullRequestAutoMerge
+    base: PRBranchInfo
+    body: str
+    changed_files: int
+    closed_at: datetime
+    comments: int
+    content_version: int
+    created_at: datetime
+    deletions: int
+    diff_url: str
+    draft: bool
+    head: PRBranchInfo
+    html_url: str
+    id: int
+    is_locked: bool
+    labels: list["Label"]
+    merge_base: str
+    merge_commit_sha: str
+    mergeable: bool
+    merged: bool
+    merged_at: datetime
+    merged_by: User
+    milestone: Milestone
+    number: int
+    patch_url: str
+    pin_order: int
+    requested_reviews: list["User"]
+    requested_reviewers_teams: list["Team"]
+    review_comments: int
+    state: str
+    title: str
+    updated_at: datetime
+    url: str
+    user: User
+
+    def __init__(self, gitea):
+        super().__init__(gitea)
+
+    def __eq__(self, other):
+        if not isinstance(other, PullRequest):
+            return False
+        return self.head == other.head and self.base == other.base and self.id == other.id
+
+    def __hash__(self):
+        return hash(self.base) ^ hash(self.head) ^ hash(self.id)
+    
+
+    _fields_to_parsers = {
+        "assignee": lambda gitea, u: User.parse_response(gitea, u),
+        "auto_merge": lambda gitea, am: PullRequestAutoMerge.parse_response(gitea, am),
+        "user": lambda gitea, u: User.parse_response(gitea, u),
+        "assignees": lambda gitea, us: [User.parse_response(gitea, u) for u in us],
+        "requested_reviews": lambda gitea, us: [User.parse_response(gitea, u) for u in us],
+        "requested_reviewers_teans": lambda gitea, us: [Team.parse_response(gitea, u) for u in us],
+        "labels": lambda gitea, ls: [Label.parse_response(gitea, l) for l in ls],
+        "created_at": lambda gitea, t: decode_timestamp(t),
+        "closed_at": lambda gitea, t: decode_timestamp(t),
+        "merged_at": lambda gitea, t: decode_timestamp(t),
+        "updated_at": lambda gitea, t: decode_timestamp(t),
+        "merged_by": lambda gitea, u: User.parse_response(gitea, u),
+        "milestone": lambda gitea, m: Milestone.parse_response(gitea, m),
+        "base": lambda gitea, pbi: PRBranchInfo.parse_response(gitea, pbi),
+        "head": lambda gitea, pbi: PRBranchInfo.parse_response(gitea, pbi),
+    }
+
+    _parsers_to_fields = {
+    }
+    
+    _patchable_fields = {
+    }
+
+
+    @classmethod
+    def request(cls, gitea: "Gitea", owner: str, repo: str, number: str):
+        api_object = cls._request(gitea, {"owner": owner, "repo": repo, "index": number})
+        return api_object
+
+    
 class Issue(ApiObject):
     API_OBJECT = """/repos/{owner}/{repo}/issues/{index}"""  # <owner, repo, index>
     GET_TIME = """/repos/%s/%s/issues/%s/times"""  # <owner, repo, index>

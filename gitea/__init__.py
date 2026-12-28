@@ -17,6 +17,9 @@ from .apiobject import (
     Label,
     MigrationServices,
     RepoUnits,
+    PullRequest,
+    PullRequestAutoMerge,
+    PRBranchInfo
 )
 
 __all__ = [
@@ -37,4 +40,5 @@ __all__ = [
     "Label",
     "MigrationServices",
     "RepoUnits",
+    "PullRequest"
 ]
