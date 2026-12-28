@@ -1240,6 +1240,7 @@ class PRBranchInfo(ReadonlyApiObject):
 
 
 class PullRequest(ReadonlyApiObject):
+    CREATE_PULL_REQUEST = """/repos/{owner}/{repo}/pulls"""  # <owner, repo>
     API_OBJECT = """/repos/{owner}/{repo}/pulls/{index}"""  # <owner, repo, index>
 
     # Fields of PullRequest for type checking
@@ -1324,7 +1325,31 @@ class PullRequest(ReadonlyApiObject):
         api_object = cls._request(gitea, {"owner": owner, "repo": repo, "index": number})
         return api_object
 
-    
+    @classmethod
+    def create_pull_request(cls, gitea, repo: Repository, base: Branch, head: Branch, title: str, body: str = None, due_date: datetime = None, milestone: Milestone = None, assignee: User = None, assignees: list["User"] = None, reviewers: list["User"] = None, allow_maintainer_edit: bool = None, team_reviewers: list["Team"] = None, labels: list["Label"] = None) -> "PullRequest":
+        args = {"owner": get_username(repo.owner), "repo": repo.name}
+        data = {"base": base.name, "head": head.name, "title": title}
+        if body is not None:
+            data["body"] = body
+        if due_date is not None:
+            data["due_date"] = encode_timestamp(due_date)
+        if milestone is not None:
+            data["milestone"] = milestone.id
+        if assignee is not None:
+            data["assignee"] = assignee.username
+        if assignees is not None:
+            data["assignees"] = [ a.username for a in assignees ]
+        if reviewers is not None:
+            data["reviewers"] = [ r.username for r in reviewers ]
+        if labels is not None:
+            data["labels"] = [ l.id for l in labels ]
+        if allow_maintainer_edit is not None:
+            data["allow_maintainer_edit"] = allow_maintainer_edit
+        if team_reviewers is not None:
+            data["team_reviewers"] = [ tr.name for tr in team_reviewers ]
+        result = gitea.requests_post(PullRequest.CREATE_PULL_REQUEST.format(**args), data=data)
+        return PullRequest.parse_response(gitea, result)
+
 class Issue(ApiObject):
     API_OBJECT = """/repos/{owner}/{repo}/issues/{index}"""  # <owner, repo, index>
     GET_TIME = """/repos/%s/%s/issues/%s/times"""  # <owner, repo, index>
